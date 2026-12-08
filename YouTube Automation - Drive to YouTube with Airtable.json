@@ -1,0 +1,877 @@
+{
+  "name": "YouTube Automation - Drive to YouTube with Airtable",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1X7V_FMa8b44p2kVnB3x4ZV5xTQafJ6oS",
+          "mode": "id"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "id": "f9d56999-3b02-4cd8-9da6-9e74b1f88b73",
+      "name": "1. Google Drive Trigger",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -2224,
+        240
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "s46hzyvsYI8w8x3m",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('1. Google Drive Trigger').item.json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "id": "3f102e5b-ea51-40e9-89fa-5d4f6c1656df",
+      "name": "2. Download Video",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -2000,
+        240
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "s46hzyvsYI8w8x3m",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fd401f72-6c01-425e-b3ef-e86ecc79a433",
+              "name": "Video File Name",
+              "value": "={{ $('1. Google Drive Trigger').item.json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "7739042e-7038-4d2e-a78d-9b3a050c571c",
+              "name": "Video File ID",
+              "value": "={{ $('1. Google Drive Trigger').item.json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "c371ddbd-878d-4d2e-bd44-fd0a7f72d0e0",
+              "name": "Video Mime Type",
+              "value": "={{ $('1. Google Drive Trigger').item.json.mimeType }}",
+              "type": "string"
+            },
+            {
+              "id": "6f948d55-051d-4041-8e92-bcb486430901",
+              "name": "Privacy Status",
+              "value": "public",
+              "type": "string"
+            },
+            {
+              "id": "921b7a73-41fa-4a5a-a816-fd80b6ad043a",
+              "name": "Category Id",
+              "value": "22",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "61d921c7-be14-4d8c-bab2-bac2572a5f7e",
+      "name": "3. Prepare Video Metadata",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1776,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create professional YouTube SEO metadata for the following video.\n\nVideo File Name: {{ $json[\"Video File Name\"] }}\n\nVideo File ID: {{ $json[\"Video File ID\"] }}\n\nVideo Mime Type: {{ $json[\"Video Mime Type\"] }}\n\nYour Tasks:\n\n1. Generate an attractive and SEO-friendly YouTube video title.\n2. Write a professional YouTube description.\n3. Generate 8-12 relevant YouTube SEO tags.\n4. Provide the appropriate YouTube Category ID.\n\nRules:\n- Use the video filename to understand the topic.\n- Never invent video content.\n- Do not claim that you watched the video.\n- Make the title engaging and professional.\n- Keep the description relevant.\n- Return structured JSON output only.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an expert YouTube SEO specialist and AI metadata generator.\n\nYour responsibility is to generate high-quality YouTube video metadata.\n\nFollow these instructions carefully:\n\n1. Create attractive, professional and SEO-friendly video titles.\n2. Write clear, engaging and keyword-rich descriptions.\n3. Generate 8-12 relevant SEO tags.\n4. Select an appropriate YouTube video category ID.\n5. Never invent facts about the video.\n6. Never claim to have watched or analyzed the actual video when only its filename is provided.\n7. Use simple, natural and professional language.\n8. Always return valid structured output.\n9. Follow the required output schema exactly.\n10. Do not include explanations outside the structured output."
+        }
+      },
+      "id": "329149c9-d7f5-46e2-9c5f-dd2a288f3783",
+      "name": "4. AI Metadata Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -1536,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"title\": \"Example YouTube Video Title\",\n  \"description\": \"Professional SEO optimized video description\",\n  \"tags\": [\n    \"youtube\",\n    \"automation\",\n    \"AI\",\n    \"video\"\n  ],\n  \"categoryId\": \"22\"\n}"
+      },
+      "id": "892c5a76-ec28-4a52-9229-46cc10cb348a",
+      "name": "6. Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        -1328,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst ai = $input.first().json.output;\n\nconst original = $('3. Prepare Video Metadata').first().json;\n\nconst video = $('2. Download Video').first();\n\nconst tags = Array.isArray(ai.tags) ? ai.tags : [];\n\nreturn [\n  {\n    json: {\n      ...original,\n      title: ai.title,\n      description: ai.description,\n      tags: tags,\n      categoryId: String(ai.categoryId),\n      tagsCsv: tags.join(', '),\n      approvalStatus: 'PENDING_APPROVAL'\n    },\n    binary: video.binary\n  }\n];\n"
+      },
+      "id": "ee7b7d77-f207-420a-8b2e-a2ae371206bf",
+      "name": "7. Normalize AI Metadata",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1104,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d4ff92b3-d72a-42d9-b8b4-9ded878e70d8",
+              "leftValue": "={{ $json.title }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "28603a52-6178-4e3d-8743-aea2ed93daa8",
+              "leftValue": "={{ $json.description }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "533a7955-247b-4c59-90ed-786294fd7e34",
+      "name": "8. Check Metadata",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -880,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "minutes"
+      },
+      "id": "74448d7d-2795-4a78-8b45-33abf8726f2f",
+      "name": "10. Wait Before Upload",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -448,
+        128
+      ],
+      "webhookId": "4d209e76-39af-44d7-9637-aab1b9634174"
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "upload",
+        "title": "= {{ $('7. Normalize AI Metadata').item.json.title }}",
+        "regionCode": "PK",
+        "categoryId": "={{ $('7. Normalize AI Metadata').item.json.categoryId }}",
+        "options": {
+          "description": "=\t{{ $('7. Normalize AI Metadata').item.json.description }}",
+          "privacyStatus": "public",
+          "tags": "={{ $('7. Normalize AI Metadata').item.json.tagsCsv }}"
+        }
+      },
+      "id": "48281a8d-5d88-470a-9818-cf58e30d2d4a",
+      "name": "11. Upload to YouTube (Private)",
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        128
+      ],
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "YoXGz8Dk6No6KifA",
+          "name": "YouTube account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "sharyar112001@gmail.com",
+        "subject": "YouTube Video Uploaded Successfully",
+        "message": "=Congratulations!\n\nYour YouTube video has been uploaded successfully.\n\nVideo Title:\n{{ $('7. Normalize AI Metadata').first().json.title }}\n\nUpload ID:\n{{ $('11. Upload to YouTube (Private)').first().json.uploadId }}\n\nVideo File:\n{{ $('7. Normalize AI Metadata').first().json[\"Video File Name\"] }}\n\nYour YouTube automation workflow is working successfully.",
+        "options": {}
+      },
+      "id": "e50912b9-2ffd-4f57-a706-629924e2452e",
+      "name": "12. Send Gmail Notification",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "69d29dcd-7a97-45c0-9d0f-0ba4a838a27d",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "VA0IJbApuwkx4dfR",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://www.googleapis.com/youtube/v3/videos",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet,contentDetails,status"
+            },
+            {
+              "name": "id",
+              "value": "={{ $('11. Upload to YouTube (Private)').first().json.uploadId }}"
+            },
+            {
+              "name": "maxResults",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8eb3bece-b787-4788-ad4e-8ed8178a811a",
+      "name": "13. Get YouTube Video Details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        240
+      ],
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "YoXGz8Dk6No6KifA",
+          "name": "YouTube account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "73f8221f-230c-4e48-9214-5d98981df6e7",
+      "name": "14. Merge Upload Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        240,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "value": "appjl7y7x9METEMsv",
+          "mode": "list",
+          "cachedResultName": "You Tube Automation",
+          "cachedResultUrl": "https://airtable.com/appjl7y7x9METEMsv"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbl2dj0HAK3EHisiK",
+          "mode": "list",
+          "cachedResultName": "YouTube Videos",
+          "cachedResultUrl": "https://airtable.com/appjl7y7x9METEMsv/tbl2dj0HAK3EHisiK"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('9. Airtable Create Record').first().json.id }}",
+            "Video File Name": "={{ $('7. Normalize AI Metadata').first().json[\"Video File Name\"] }}",
+            "Video File ID": "={{ $('7. Normalize AI Metadata').first().json[\"Video File ID\"] }}",
+            "Title": "=\t{{ $('7. Normalize AI Metadata').first().json.title }}",
+            "Description": "=\t{{ $('7. Normalize AI Metadata').first().json.description }}",
+            "Tags": "={{ $('7. Normalize AI Metadata').first().json.tagsCsv }}",
+            "Category ID": "={{ $('7. Normalize AI Metadata').first().json.categoryId }}",
+            "Privacy Status": "={{ $('7. Normalize AI Metadata').first().json[\"Privacy Status\"] }}",
+            "Approval Status": "UPLOADED",
+            "YouTube Video ID": "={{ $('11. Upload to YouTube (Private)').first().json.uploadId }}",
+            "Video URL": "={{ 'https://www.youtube.com/watch?v=' + $('11. Upload to YouTube (Private)').first().json.uploadId }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Video File Name",
+              "displayName": "Video File Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Video File ID",
+              "displayName": "Video File ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Description",
+              "displayName": "Description",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Tags",
+              "displayName": "Tags",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Category ID",
+              "displayName": "Category ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Privacy Status",
+              "displayName": "Privacy Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Approval Status",
+              "displayName": "Approval Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "YouTube Video ID",
+              "displayName": "YouTube Video ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Video URL",
+              "displayName": "Video URL",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "312fb0c0-dc49-47f0-992f-a777954455af",
+      "name": "15. Update Airtable Status",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        480,
+        128
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "yvZG77GxgxwgkaF4",
+          "name": "Airtable Personal Access Token account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -1680,
+        448
+      ],
+      "id": "8ac4b5ad-8dcc-4d3e-b7cc-7080251d8638",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "uMxdc7UzLW5oZsaM",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst current = $input.first();\nconst original = $('7. Normalize AI Metadata').first();\n\nreturn [{\n  json: current.json,\n  binary: original.binary\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -416,
+        0
+      ],
+      "id": "bc771ce9-d931-4ba0-a0e9-9c34bd58fc1a",
+      "name": "Restore Video Binary"
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appjl7y7x9METEMsv",
+          "mode": "list",
+          "cachedResultName": "You Tube Automation",
+          "cachedResultUrl": "https://airtable.com/appjl7y7x9METEMsv"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbl2dj0HAK3EHisiK",
+          "mode": "list",
+          "cachedResultName": "YouTube Videos",
+          "cachedResultUrl": "https://airtable.com/appjl7y7x9METEMsv/tbl2dj0HAK3EHisiK"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Video File Name": "= {{ $json[\"Video File Name\"] }}",
+            "Video File ID": "= {{ $json[\"Video File ID\"] }}",
+            "Title": "= {{ $json.title }}",
+            "Description": "= {{ $json.description }}",
+            "Tags": "={{ $json.tagsCsv }}",
+            "Category ID": "=\t{{ $json.categoryId }}",
+            "Privacy Status": "=\t{{ $json[\"Privacy Status\"] }}",
+            "Approval Status": "=\t{{ $json.approvalStatus }}",
+            "YouTube Video ID": "={{ $json.uploadId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Video File Name",
+              "displayName": "Video File Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Video File ID",
+              "displayName": "Video File ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Description",
+              "displayName": "Description",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Tags",
+              "displayName": "Tags",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Category ID",
+              "displayName": "Category ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Privacy Status",
+              "displayName": "Privacy Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Approval Status",
+              "displayName": "Approval Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "YouTube Video ID",
+              "displayName": "YouTube Video ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Video URL",
+              "displayName": "Video URL",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "64a097c6-5e8d-485e-a664-ee8fff09e157",
+      "name": "9. Airtable Create Record",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        -672,
+        128
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "yvZG77GxgxwgkaF4",
+          "name": "Airtable Personal Access Token account 8"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "1. Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "2. Download Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Download Video": {
+      "main": [
+        [
+          {
+            "node": "3. Prepare Video Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Prepare Video Metadata": {
+      "main": [
+        [
+          {
+            "node": "4. AI Metadata Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. AI Metadata Agent": {
+      "main": [
+        [
+          {
+            "node": "7. Normalize AI Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "4. AI Metadata Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. Normalize AI Metadata": {
+      "main": [
+        [
+          {
+            "node": "8. Check Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. Check Metadata": {
+      "main": [
+        [
+          {
+            "node": "9. Airtable Create Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10. Wait Before Upload": {
+      "main": [
+        [
+          {
+            "node": "Restore Video Binary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11. Upload to YouTube (Private)": {
+      "main": [
+        [
+          {
+            "node": "12. Send Gmail Notification",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "13. Get YouTube Video Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12. Send Gmail Notification": {
+      "main": [
+        [
+          {
+            "node": "14. Merge Upload Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13. Get YouTube Video Details": {
+      "main": [
+        [
+          {
+            "node": "14. Merge Upload Results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "14. Merge Upload Results": {
+      "main": [
+        [
+          {
+            "node": "15. Update Airtable Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "4. AI Metadata Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore Video Binary": {
+      "main": [
+        [
+          {
+            "node": "11. Upload to YouTube (Private)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9. Airtable Create Record": {
+      "main": [
+        [
+          {
+            "node": "10. Wait Before Upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "92db308e-a21c-4724-8f42-fbd5ce12b42f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6e09abedfd28e85ac261ad9898070b7bd18a6bacefa80cf22df0369b64fe23b9"
+  },
+  "nodeGroups": [],
+  "id": "3inyGsJZMbbZUJCW",
+  "tags": []
+}
